@@ -1,0 +1,11 @@
+{
+  "name": "KyrboForge Rust CI",
+  "description": "Formatting, Clippy and native platform tests using shared KyrboForge Actions.",
+  "iconName": "octicon rocket",
+  "categories": [
+    "Rust"
+  ],
+  "filePatterns": [
+    "Cargo.toml$"
+  ]
+}

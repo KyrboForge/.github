@@ -1,0 +1,5 @@
+{
+  "name": "KyrboForge trusted auto-merge",
+  "description": "Opt-in label-based merge and safe branch synchronization using the shared KyrboForge Actions policy.",
+  "iconName": "octicon git-merge"
+}

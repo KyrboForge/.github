@@ -47,7 +47,7 @@ jobs:
           "$RUNNER_TEMP/actionlint" -color
           templates="$(mktemp -d)"
           for file in workflow-templates/*.y*ml; do
-            sed 's/\$default-branch/main/g' "$file" > "$templates/$(basename "$file")"
+            ruby -pe 'gsub(/\x24default-branch/, "main")' "$file" > "$templates/$(basename "$file")"
           done
           "$RUNNER_TEMP/actionlint" -color "$templates/"*.y*ml
 

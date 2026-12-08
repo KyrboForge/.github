@@ -59,6 +59,6 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - uses: KyrboForge/actions/ci-gate@786d47ec6c26ba89f3bda769a5f9c647c60e0599 # main
+      - uses: KyrboForge/actions/ci-gate@f8d7db968885ef63002657fa5ffe1dd60ffd3c5f # main
         with:
           results: ${{ toJSON(needs) }}

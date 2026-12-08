@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate organization workflow templates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Validate template metadata and workflow syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby <<'RUBY'
+          require "json"
+          templates = Dir.glob("workflow-templates/*.{yml,yaml}").sort
+          abort "No workflow templates" if templates.empty?
+          templates.each do |path|
+            meta = path.sub(/\.ya?ml\z/, ".properties.json")
+            data = JSON.parse(File.read(meta))
+            %w[name description iconName].each do |key|
+              abort "Invalid #{key} in #{meta}" unless data[key].is_a?(String) && !data[key].strip.empty?
+            end
+          end
+          Dir.glob("workflow-templates/*.properties.json").each do |meta|
+            base = meta.delete_suffix(".properties.json")
+            abort "Orphan template metadata: #{meta}" unless File.file?("#{base}.yml") || File.file?("#{base}.yaml")
+          end
+          RUBY
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl --fail --silent --show-error --location \
+            'https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz' \
+            --output "$archive"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+          templates="$(mktemp -d)"
+          for file in workflow-templates/*.y*ml; do
+            ruby -pe 'gsub(/\x24default-branch/, "main")' "$file" > "$templates/$(basename "$file")"
+          done
+          "$RUNNER_TEMP/actionlint" -color "$templates/"*.y*ml
+
+  ci-gate:
+    name: CI Gate
+    if: ${{ always() }}
+    needs: [validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: KyrboForge/actions/ci-gate@f8d7db968885ef63002657fa5ffe1dd60ffd3c5f # main
+        with:
+          results: ${{ toJSON(needs) }}

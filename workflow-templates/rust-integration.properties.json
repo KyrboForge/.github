@@ -1,0 +1,8 @@
+{
+  "name": "Rust integration CI",
+  "description": "Advisory Linux tests on merged main; release validation remains mandatory.",
+  "iconName": "octicon-check-circle",
+  "categories": [
+    "Rust"
+  ]
+}

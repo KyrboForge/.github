@@ -2,8 +2,6 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [$default-branch]
   workflow_dispatch:
 
 permissions:
@@ -15,10 +13,17 @@ concurrency:
 
 jobs:
   platform-matrix:
-    uses: KyrboForge/actions/.github/workflows/rust-platform-matrix.yml@c2d55d37fb9dc5c6fbe941cf729b3511d0388ceb
-    # Optionally override the platform list in the consuming repository.
-    # with:
-    #   platforms: '["ubuntu-24.04"]'
+    runs-on: ubuntu-latest
+    outputs:
+      platforms: ${{ steps.select.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: KyrboForge/actions/rust-change-detection@0f59052b4081bf92d302ba630657258902a98e79
+        id: select
+      - uses: KyrboForge/actions/actionlint@0f59052b4081bf92d302ba630657258902a98e79
 
   quality:
     name: Quality
@@ -28,7 +33,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: KyrboForge/actions/setup-rust@c2d55d37fb9dc5c6fbe941cf729b3511d0388ceb
+      - uses: KyrboForge/actions/setup-rust@0f59052b4081bf92d302ba630657258902a98e79
         with:
           components: rustfmt,clippy
           cache-key: quality
@@ -48,7 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: KyrboForge/actions/setup-rust@c2d55d37fb9dc5c6fbe941cf729b3511d0388ceb
+      - uses: KyrboForge/actions/setup-rust@0f59052b4081bf92d302ba630657258902a98e79
         with:
           cache-key: test-${{ matrix.os }}
       - run: cargo test --locked --workspace --all-features
@@ -59,15 +64,8 @@ jobs:
     needs: [platform-matrix, quality, test]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions: {}
     steps:
-      - name: Verify required jobs
-        env:
-          MATRIX_RESULT: ${{ needs.platform-matrix.result }}
-          QUALITY_RESULT: ${{ needs.quality.result }}
-          TEST_RESULT: ${{ needs.test.result }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$MATRIX_RESULT" = success
-          test "$QUALITY_RESULT" = success
-          test "$TEST_RESULT" = success
+      - uses: KyrboForge/actions/ci-gate@0f59052b4081bf92d302ba630657258902a98e79
+        with:
+          results: ${{ toJSON(needs) }}

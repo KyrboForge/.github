@@ -9,7 +9,7 @@
   ],
   "packageRules": [
     {
-      "description": "Require manual merge until a strict required CI Gate is enforced",
+      "description": "Keep manual dependency merges until organization Required CI applies to this repository",
       "matchPackageNames": [
         "*"
       ],

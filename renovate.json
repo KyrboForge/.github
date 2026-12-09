@@ -7,13 +7,9 @@
     "github-actions",
     "renovate-config"
   ],
-  "packageRules": [
-    {
-      "description": "Keep manual dependency merges until organization Required CI applies to this repository",
-      "matchPackageNames": [
-        "*"
-      ],
-      "automerge": false
-    }
-  ]
+  "github-actions": {
+    "managerFilePatterns": [
+      "/^(?:workflow-templates)\\/[^/]+\\.ya?ml$/"
+    ]
+  }
 }

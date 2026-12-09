@@ -12,6 +12,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  routes:
+    uses: KyrboForge/actions/.github/workflows/rust-runner-routing.yml@d655039dfeeb8329adefefe7138fbc9fb5a45554
+
   platform-matrix:
     runs-on: ubuntu-latest
     outputs:
@@ -21,9 +24,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: KyrboForge/actions/rust-change-detection@0f59052b4081bf92d302ba630657258902a98e79
+      - uses: KyrboForge/actions/rust-change-detection@d655039dfeeb8329adefefe7138fbc9fb5a45554
         id: select
-      - uses: KyrboForge/actions/actionlint@0f59052b4081bf92d302ba630657258902a98e79
+      - uses: KyrboForge/actions/actionlint@d655039dfeeb8329adefefe7138fbc9fb5a45554
 
   quality:
     name: Quality
@@ -33,7 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: KyrboForge/actions/setup-rust@0f59052b4081bf92d302ba630657258902a98e79
+      - uses: KyrboForge/actions/setup-rust@d655039dfeeb8329adefefe7138fbc9fb5a45554
         with:
           components: rustfmt,clippy
           cache-key: quality
@@ -42,8 +45,8 @@ jobs:
 
   test:
     name: Test / ${{ matrix.os }}
-    needs: platform-matrix
-    runs-on: ${{ matrix.os }}
+    needs: [platform-matrix, routes]
+    runs-on: ${{ fromJSON(needs.routes.outputs.ci)[matrix.os] || matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -53,19 +56,36 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: KyrboForge/actions/setup-rust@0f59052b4081bf92d302ba630657258902a98e79
+      - uses: KyrboForge/actions/setup-rust@d655039dfeeb8329adefefe7138fbc9fb5a45554
         with:
-          cache-key: test-${{ matrix.os }}
-      - run: cargo test --locked --workspace --all-features
+          cache-policy: ${{ github.event_name == 'workflow_dispatch' && 'trusted' || 'auto' }}
+          shared-cache-key: workspace-all-features
+          cache-key: ${{ matrix.os }}-${{ fromJSON(needs.routes.outputs.ci)[matrix.os] || matrix.os }}-sccache
+      - id: compiler-cache
+        uses: KyrboForge/actions/setup-sccache@d655039dfeeb8329adefefe7138fbc9fb5a45554
+        with:
+          cache-policy: ${{ github.event_name == 'workflow_dispatch' && 'trusted' || 'auto' }}
+          scope: workspace-all-features-${{ matrix.os }}-${{ fromJSON(needs.routes.outputs.ci)[matrix.os] || matrix.os }}
+      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-nextest@0.9.152
+      - name: Workspace tests
+        run: cargo nextest run --locked --workspace --all-features --no-fail-fast --ignore-default-filter --no-tests=fail
+      - name: Workspace doctests
+        run: cargo test --locked --workspace --all-features --doc
+      - if: ${{ always() && steps.compiler-cache.outputs.enabled == 'true' }}
+        name: Compiler cache statistics
+        shell: bash
+        run: sccache --show-stats || echo "::warning::Compiler cache statistics unavailable"
 
   ci-gate:
     name: CI Gate
     if: ${{ always() }}
-    needs: [platform-matrix, quality, test]
+    needs: [routes, platform-matrix, quality, test]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:
-      - uses: KyrboForge/actions/ci-gate@0f59052b4081bf92d302ba630657258902a98e79
+      - uses: KyrboForge/actions/ci-gate@d655039dfeeb8329adefefe7138fbc9fb5a45554
         with:
           results: ${{ toJSON(needs) }}
